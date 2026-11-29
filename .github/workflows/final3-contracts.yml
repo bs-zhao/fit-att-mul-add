@@ -27,6 +27,8 @@ jobs:
               bash -n "run/fit_nn/${dataset}_final3/${script}"
             done
           done
+      - name: Syntax-check all-dataset Final3 batch scheduler
+        run: bash -n run/fit_nn/submit_final3_s4_s6_cross_prior.sh
       - name: Check isolated Final3 config and stage entry points
         run: |
           python - <<'PY'
