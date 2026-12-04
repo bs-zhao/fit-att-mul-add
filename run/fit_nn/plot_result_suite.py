@@ -146,9 +146,8 @@ def placeholder(ax, message="Missing data"):
 
 
 def finish(fig, base):
-    for suffix in (".png", ".svg", ".pdf"):
-        fig.savefig(base.with_suffix(suffix), dpi=300,
-                    facecolor="white", bbox_inches="tight")
+    fig.savefig(base.with_suffix(".png"), dpi=300,
+                facecolor="white", bbox_inches="tight")
     plt.close(fig)
 
 
