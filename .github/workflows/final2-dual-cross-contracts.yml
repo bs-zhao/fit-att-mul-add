@@ -1,0 +1,40 @@
+name: Final2 dual cross contracts
+on:
+  push:
+    paths:
+      - "run/fit_nn/final2_dual_prior_cross.py"
+      - "run/fit_nn/*_final2/cross_race_add_vs_both4.py"
+      - ".github/workflows/final2-dual-cross-contracts.yml"
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Syntax and structural checks
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import ast
+          root=Path("run/fit_nn")
+          source=(root/"final2_dual_prior_cross.py").read_text()
+          ast.parse(source)
+          for line in (
+              'from unified_final2 import',
+              '["aDDM_1", "aDDM_2", "aDDM_t", "aDDM_g"]',
+              '["aRACE_1", "aRACE_2", "aRACE_t", "aRACE_g"]',
+              'validate_checkpoint',
+              'matched_existing_DDM_simulations_and_predictions',
+              'if not np.allclose(',
+              'generated_aRACE_g__tested_DDM4_RACE4',
+          ):
+              assert line in source, f"Missing invariant: {line}"
+          for ds in ("food_equal", "krajbich2010", "tavares2017"):
+              wrapper=(root/(ds+"_final2")/"cross_race_add_vs_both4.py").read_text()
+              ast.parse(wrapper)
+              assert f'"--dataset", "{ds}"' in wrapper
+          print("Final2 dual cross syntax and invariants passed")
+          PY
