@@ -1,0 +1,27 @@
+name: FinalN plot suite checks
+on:
+  push:
+    paths:
+      - "run/fit_nn/plot_result_suite.py"
+      - ".github/workflows/finaln-plot-suite.yml"
+  workflow_dispatch:
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Check syntax and expected S5 paths
+        run: |
+          python -m py_compile run/fit_nn/plot_result_suite.py
+          python - <<'PY'
+          from pathlib import Path
+          s=Path("run/fit_nn/plot_result_suite.py").read_text()
+          assert '"diagnostics" / "confusion_counts.csv"' in s
+          assert 'generated_aRACE_g__tested_DDM4_RACE4' in s
+          assert '--version' in s
+          assert 'figure4_model_recovery' in s
+          print("FinalN result suite structural tests passed")
+          PY
