@@ -9,6 +9,17 @@ import numpy as np
 HERE = Path(__file__).resolve().parents[1]
 ROOT = HERE.parents[2]
 LEGACY = HERE.parent / 'food_equal'
+# Use the exact, unchanged snapshot of the legacy helpers when the optional
+# historical run/fit_nn/food_equal/tools directory is not present on OSC.
+# Select the entire directory, never mix helper versions.
+VENDORED_TOOLS = Path(__file__).resolve().parent / 'legacy_tools'
+legacy_tools = LEGACY / 'tools'
+required_helpers = ('funcs.py', 'model_info.py', 'maxT.py')
+if not all((legacy_tools / name).is_file() for name in required_helpers):
+    if not all((VENDORED_TOOLS / name).is_file() for name in required_helpers):
+        missing = [name for name in required_helpers if not (VENDORED_TOOLS / name).is_file()]
+        raise FileNotFoundError(f'Missing model helper dependencies: {missing}; checked {legacy_tools} and {VENDORED_TOOLS}')
+    legacy_tools = VENDORED_TOOLS
 
 def _module(name, path):
     spec = importlib.util.spec_from_file_location(name, path)
@@ -18,10 +29,10 @@ def _module(name, path):
 
 unified_g2 = _module('unified_g2', HERE.parent / 'unified_g2.py')
 
-funcs = _module('food_legacy_funcs', LEGACY / 'tools/funcs.py')
+funcs = _module('food_legacy_funcs', legacy_tools / 'funcs.py')
 # Keep the original food_equal model_info.py untouched. The BF project
 # operates on an independent copy with WIDE attention priors by default.
-model_infos = deepcopy(_module('food_legacy_models', LEGACY / 'tools/model_info.py').model_infos)
+model_infos = deepcopy(_module('food_legacy_models', legacy_tools / 'model_info.py').model_infos)
 MODEL_NAMES = list(model_infos)
 ATTENTION_PRIORS = {"theta": (0.0, 1.0), "gamma": (0.0, 5.0)}
 PRIOR_PROFILE = "wide_theta_0_1_gamma_0_5"
@@ -61,7 +72,7 @@ def prior_spec(names):
 FEATURE_NAMES = ['v0', 'v1', 'choice0', 'choice1', 'rt', 'ttft0', 'ttft1',
                  'relft0', 'relft1', 'numf', 'numf0', 'numf1', 'fstf0', 'fstf1',
                  'lstf0', 'lstf1', 'switches']
-maxT = _module('food_equal_legacy_maxT', LEGACY / 'tools/maxT.py')
+maxT = _module('food_equal_legacy_maxT', legacy_tools / 'maxT.py')
 MAX_LEN_RT = int(maxT.MAX_LEN_RT)  # 15,000 ms, as in food_equal/s5_fe_real_data_maxT.py
 MAX_LEN_NF = int(maxT.MAX_LEN_NF)  # 128 fixation segments
 MAX_RT = 14.5  # food_equal/s1_gen1w.py; unchanged simulator cutoff
