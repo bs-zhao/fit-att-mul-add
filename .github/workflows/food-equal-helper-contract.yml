@@ -1,0 +1,36 @@
+name: Food Equal BF legacy helper fallback
+on:
+  push:
+    paths:
+      - "run/fit_nn/food_equal_bf/_shared/data.py"
+      - "run/fit_nn/food_equal_bf/_shared/legacy_tools/**"
+      - "run/fit_nn/food_equal/tools/**"
+      - ".github/workflows/food-equal-helper-contract.yml"
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validate complete byte-identical helper fallback
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import ast
+          root=Path("run/fit_nn")
+          data=(root/"food_equal_bf/_shared/data.py").read_text()
+          ast.parse(data)
+          assert "legacy_tools / 'funcs.py'" in data
+          assert "legacy_tools / 'model_info.py'" in data
+          assert "legacy_tools / 'maxT.py'" in data
+          assert "if not all((legacy_tools / name).is_file()" in data
+          for file in ["funcs.py", "model_info.py", "maxT.py"]:
+              source=(root/"food_equal/tools"/file).read_bytes()
+              fallback=(root/"food_equal_bf/_shared/legacy_tools"/file).read_bytes()
+              assert source == fallback, f"Legacy helper copy drift: {file}"
+              ast.parse(source.decode("utf8"))
+          print("Food Equal BF helper fallback: exact source copies and valid Python")
+          PY
