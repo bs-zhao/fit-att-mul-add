@@ -7,6 +7,7 @@ Or invoke the script by absolute path from any directory.
 The default input is <repo>/outputs, and the default output is
 <repo>/outputs/paper_results/final2. Existing generated files are refreshed
 only after all required inputs have been validated and all outputs built.
+Figures are exported only as 300-DPI PNGs.
 """
 from __future__ import annotations
 
@@ -21,11 +22,16 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+
+plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 10,
+                     "axes.titlesize": 11, "axes.labelsize": 10,
+                     "xtick.labelsize": 9, "ytick.labelsize": 9,
+                     "legend.fontsize": 9, "axes.linewidth": 0.8})
 import numpy as np
 import pandas as pd
 
-DATASETS = {"food_equal": "Present study", "krajbich2010": "Krajbich (2010)",
-            "tavares2017": "Tavares (2017)"}
+DATASETS = {"food_equal": "Present study", "krajbich2010": "Krajbich et al. (2010)",
+            "tavares2017": "Tavares et al. (2017)"}
 EXPECTED_N = {"food_equal": 40, "krajbich2010": 39, "tavares2017": 25}
 DDM = ["aDDM_1", "aDDM_2", "aDDM_t", "aDDM_g"]
 RACE = ["aRACE_1", "aRACE_2", "aRACE_t", "aRACE_g"]
@@ -276,8 +282,7 @@ def read_recovery(folder, models, slug, family):
 
 
 def draw_finish(fig, folder, name):
-    for ext in ["png", "pdf"]:
-        fig.savefig(folder / f"{name}.{ext}", dpi=300, bbox_inches="tight", facecolor="white")
+    fig.savefig(folder / f"{name}.png", dpi=300, bbox_inches="tight", facecolor="white")
     plt.close(fig)
 
 
@@ -285,13 +290,13 @@ def panel_label(ax, label):
     ax.text(-.14, 1.06, label, transform=ax.transAxes, fontsize=12, fontweight="bold", va="top")
 
 
-def advantage_plot(rows, folder, name, ylabel):
+def advantage_plot(rows, folder, name):
     df = pd.DataFrame(rows)
-    fig, axes = plt.subplots(2, 1, figsize=(8.3, 6.5), layout="constrained")
+    fig, axes = plt.subplots(2, 1, figsize=(8.3, 5.8), layout="constrained", sharex=True)
     x = np.arange(len(DATASETS))
     for ax, k, label, letter in zip(axes,
             ["mul_minus_add_best_pct", "mul_minus_add_mean_p_pp"],
-            ["Mul − Add: best-model share (pp)", "Mul − Add: mean posterior (pp)"], "AB"):
+            ["Best-model share", "Mean posterior probability"], "AB"):
         for i, fam in enumerate(["DDM4", "RACE4"]):
             ds = df[df.family.eq(fam)].set_index("dataset").loc[list(DATASETS)]
             offset = -.19 if i == 0 else .19
@@ -300,13 +305,13 @@ def advantage_plot(rows, folder, name, ylabel):
         ax.axhline(0, color="#444", linewidth=.8)
         ax.set_xticks(x, list(DATASETS.values()))
         ax.set_ylim(-112, 112 if df[k].max() > 20 else 15)
-        ax.set_ylabel(label)
+        ax.set_title(label, loc="left")
+        ax.set_ylabel("Mul − Add (pp)")
         panel_label(ax, letter)
         ax.spines[["top", "right"]].set_visible(False)
         ax.grid(axis="y", alpha=.15)
         ax.set_axisbelow(True)
     axes[0].legend(frameon=False, ncol=2, loc="upper right")
-    fig.suptitle(ylabel, fontsize=13)
     draw_finish(fig, folder, name)
 
 
@@ -319,7 +324,8 @@ def all8_plot(rows, folder):
             ax = axes[i, j]
             vals = sub[k] * (100 if i else 1)
             bars = ax.bar(range(8), vals, color=[COLORS["DDM4"]]*4+[COLORS["RACE4"]]*4, width=.75)
-            ax.bar_label(bars, fmt="%.1f", padding=2, fontsize=7, rotation=90)
+            ax.bar_label(bars, labels=[f"{v:.1f}" if v >= 1 else "" for v in vals],
+                         padding=2, fontsize=8)
             ax.set_xticks(range(8), ["D-"+l for l in LABELS]+["R-"+l for l in LABELS],
                           rotation=55, ha="right", fontsize=8)
             ax.set_ylim(0, 112)
@@ -343,9 +349,10 @@ def recovery_plot(matrices, folder):
             labs = LABELS if len(models)==4 else ["D-"+l for l in LABELS]+["R-"+l for l in LABELS]
             ax.set_xticks(range(len(models)), labs, rotation=50, ha="right", fontsize=7)
             ax.set_yticks(range(len(models)), labs, fontsize=7)
-            ax.set_title(f"{name} | {fam}", fontsize=10)
+            if i == 0:
+                ax.set_title(name, fontsize=11)
             if j == 0:
-                ax.set_ylabel("Generating model")
+                ax.set_ylabel(f"{fam}\nGenerating model")
             if i == 2:
                 ax.set_xlabel("Predicted model")
             for a in range(len(models)):
@@ -365,9 +372,10 @@ def calibration_plot(rels, recovery, folder):
             d = rels[slug,fam]
             ax.plot([0,1],[0,1],"--",color="#777",lw=.8)
             ax.plot(d.confidence,d.accuracy,"o-",color="#3274A1",ms=3)
-            ax.set(xlim=(0,1.02),ylim=(0,1.02),title=f"{name} | {fam}")
+            ax.set(xlim=(0,1.02),ylim=(0,1.02))
+            if i == 0: ax.set_title(name)
             ax.text(.04,.9,f"ECE = {scores.loc[(slug,fam),'ece']:.3f}",transform=ax.transAxes,fontsize=8)
-            if j == 0: ax.set_ylabel("Observed accuracy")
+            if j == 0: ax.set_ylabel(f"{fam}\nObserved accuracy")
             if i == 2: ax.set_xlabel("Mean confidence")
     draw_finish(fig, folder, "supp_model_calibration")
 
@@ -380,8 +388,8 @@ def paired_plot(deltas, folder):
         ax.axvline(0,color="#333",ls="--")
         ax.axvline(x.mean(),color="#C44E52")
         ax.set_title(name)
-        ax.set_xlabel("DDM − RACE log BF (Mul/Add)")
-        ax.text(.04,.96,f"{100*x.gt(0).mean():.1f}% > 0",transform=ax.transAxes,va="top")
+        ax.set_xlabel("Δ log BF (DDM − RACE)")
+        ax.text(.04,.96,f"Δ > 0: {100*x.gt(0).mean():.1f}%",transform=ax.transAxes,va="top",fontsize=9)
     axes[0].set_ylabel("Simulated participants")
     draw_finish(fig, folder, "supp_paired_logBF")
 
@@ -397,9 +405,9 @@ def gamma_plot(rows, folder):
                 ax.plot(d.gamma_bin, d[k], "o-", color=COLORS[fam], label=fam)
             ax.axhline(0,color="#777",lw=.7)
             if not i: ax.set_title(name)
-            if j==0: ax.set_ylabel(["P(Mul) > P(Add) (%)", "Mean log BF (Mul/Add)"][i])
+            if j==0: ax.set_ylabel(["Mul > Add (%)", "Mean log BF (Mul/Add)"][i])
             ax.tick_params(axis="x",rotation=30)
-            if i==1: ax.set_xlabel("Generating gamma")
+            if i==1: ax.set_xlabel(r"Generating $\gamma$")
     axes[0,0].legend(frameon=False)
     draw_finish(fig,folder,"supp_gamma_analysis")
 
@@ -554,8 +562,8 @@ def build(args, stage):
     (stage/"figures").mkdir()
     for key,df in tables.items(): df.to_csv(stage/"tables"/(key+".csv"),index=False)
     fig=stage/"figures"
-    advantage_plot(tabs["simulation_comparison"],fig,"fig2_simulation_comparison","RACE-Add simulation")
-    advantage_plot(tabs["empirical_comparison"],fig,"fig3_empirical_comparison","Empirical model comparison")
+    advantage_plot(tabs["simulation_comparison"],fig,"fig2_simulation_comparison")
+    advantage_plot(tabs["empirical_comparison"],fig,"fig3_empirical_comparison")
     all8_plot(tabs["all8_model_comparison"],fig)
     recovery_plot(matrices,fig)
     calibration_plot(reliabilities,tabs["model_recovery_summary"],fig)
@@ -593,6 +601,14 @@ def main():
             for p in members:
                 archive.write(p, p.relative_to(stage))
         out.mkdir(exist_ok=True)
+        # Remove only the seven obsolete PDFs produced by an earlier version of
+        # this exporter, and only from a previously verified Final2 export folder.
+        old_manifest = out / "export_manifest.json"
+        if old_manifest.is_file() and read_json(old_manifest).get("version") == "final2":
+            for png in (stage / "figures").glob("*.png"):
+                obsolete = out / "figures" / png.with_suffix(".pdf").name
+                if obsolete.is_file():
+                    obsolete.unlink()
         for p in sorted(stage.rglob("*")):
             if p.is_file():
                 dest=out/p.relative_to(stage)
