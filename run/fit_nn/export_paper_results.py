@@ -40,6 +40,7 @@ LABELS = ["NoAtt", "AttOnly", "Mul", "Add"]
 PRIORS = {"d": [0.1, 5.0], "a": [0.5, 10.0], "theta": [0.0, 1.0],
           "gamma": [0.0, 2.0]}
 COLORS = {"DDM4": "#3274A1", "RACE4": "#C44E52"}
+DISPLAY_FAMILY = {"DDM4": "DDMs", "RACE4": "RACE models", "ALL8": "All models"}
 SEED = 20261102
 BOOT_SEED = 20261221
 
@@ -300,13 +301,13 @@ def advantage_plot(rows, folder, name):
         for i, fam in enumerate(["DDM4", "RACE4"]):
             ds = df[df.family.eq(fam)].set_index("dataset").loc[list(DATASETS)]
             offset = -.19 if i == 0 else .19
-            bars = ax.bar(x + offset, ds[k], width=.34, color=COLORS[fam], label=fam)
+            bars = ax.bar(x + offset, ds[k], width=.34, color=COLORS[fam], label=DISPLAY_FAMILY[fam])
             ax.bar_label(bars, fmt="%+.1f", padding=3, fontsize=8)
         ax.axhline(0, color="#444", linewidth=.8)
         ax.set_xticks(x, list(DATASETS.values()))
         ax.set_ylim(-112, 112 if df[k].max() > 20 else 15)
         ax.set_title(label, loc="left")
-        ax.set_ylabel("Mul − Add (pp)")
+        ax.set_ylabel("Mul − Add (%)")
         panel_label(ax, letter)
         ax.spines[["top", "right"]].set_visible(False)
         ax.grid(axis="y", alpha=.15)
@@ -352,7 +353,7 @@ def recovery_plot(matrices, folder):
             if i == 0:
                 ax.set_title(name, fontsize=11)
             if j == 0:
-                ax.set_ylabel(f"{fam}\nGenerating model")
+                ax.set_ylabel(f"{DISPLAY_FAMILY[fam]}\nGenerating model")
             if i == 2:
                 ax.set_xlabel("Predicted model")
             for a in range(len(models)):
@@ -375,7 +376,7 @@ def calibration_plot(rels, recovery, folder):
             ax.set(xlim=(0,1.02),ylim=(0,1.02))
             if i == 0: ax.set_title(name)
             ax.text(.04,.9,f"ECE = {scores.loc[(slug,fam),'ece']:.3f}",transform=ax.transAxes,fontsize=8)
-            if j == 0: ax.set_ylabel(f"{fam}\nObserved accuracy")
+            if j == 0: ax.set_ylabel(f"{DISPLAY_FAMILY[fam]}\nObserved accuracy")
             if i == 2: ax.set_xlabel("Mean confidence")
     draw_finish(fig, folder, "supp_model_calibration")
 
@@ -402,7 +403,7 @@ def gamma_plot(rows, folder):
             ax = axes[i,j]
             for fam in ["DDM4","RACE4"]:
                 d = df[(df.dataset==slug)&(df.family==fam)]
-                ax.plot(d.gamma_bin, d[k], "o-", color=COLORS[fam], label=fam)
+                ax.plot(d.gamma_bin, d[k], "o-", color=COLORS[fam], label=DISPLAY_FAMILY[fam])
             ax.axhline(0,color="#777",lw=.7)
             if not i: ax.set_title(name)
             if j==0: ax.set_ylabel(["Mul > Add (%)", "Mean log BF (Mul/Add)"][i])
